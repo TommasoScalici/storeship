@@ -1,17 +1,16 @@
-import 'package:args/command_runner.dart';
 import 'package:io/io.dart' show ExitCode;
 import 'package:storeship/src/application/check_version_use_case.dart';
 import 'package:storeship/src/application/validate_assets_use_case.dart';
 import 'package:storeship/src/application/validate_release_notes_use_case.dart';
-import 'package:storeship/src/cli/cli_context.dart';
+import 'package:storeship/src/cli/commands/storeship_command.dart';
 import 'package:storeship/src/domain/entities/validation_report.dart';
 import 'package:storeship/src/domain/errors/storeship_exception.dart';
 import 'package:storeship/src/domain/value_objects/locale_code.dart';
 
 /// Validates store metadata, PNG assets, `whatsnew` notes, and module versions offline.
-final class ValidateCommand extends Command<int> {
+final class ValidateCommand extends StoreshipCommand {
   /// Creates a [ValidateCommand] bound to [context].
-  ValidateCommand(this.context) {
+  ValidateCommand(super.context) {
     argParser
       ..addFlag(
         'metadata-only',
@@ -32,9 +31,6 @@ final class ValidateCommand extends Command<int> {
       ..addMultiOption('locale', help: 'Filter validation to one or more BCP-47 locales.');
   }
 
-  /// Shared CLI context.
-  final CliContext context;
-
   @override
   String get name => 'validate';
 
@@ -45,7 +41,7 @@ final class ValidateCommand extends Command<int> {
   @override
   Future<int> run() async {
     final results = argResults!;
-    final config = context.loadConfig(globalResults);
+    final config = loadConfig();
     final play = config.play;
     if (play == null) {
       throw const StoreshipConfigException(
@@ -85,7 +81,7 @@ final class ValidateCommand extends Command<int> {
     if (checkCredentials) {
       try {
         final resolved = context.credentialsResolver.resolveCredentials(
-          explicitPath: globalResults?.option('credentials'),
+          explicitPath: credentialsPath,
           configPaths: play.credentialsPaths,
         );
         report = report.merge(
@@ -111,9 +107,7 @@ final class ValidateCommand extends Command<int> {
       }
     }
 
-    context
-        .reporterFor(globalResults)
-        .reportValidation(report, verbose: context.isVerbose(globalResults));
+    reporter.reportValidation(report, verbose: verbose);
     return report.isValid ? ExitCode.success.code : ExitCode.data.code;
   }
 }

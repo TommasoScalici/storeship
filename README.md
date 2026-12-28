@@ -34,7 +34,17 @@ dart pub global activate --source git https://github.com/TommasoScalici/storeshi
 | `storeship deploy` | Uploads `.aab`, `mapping.txt`, and release notes to target tracks |
 | `storeship version` | Runs `check`, `print-build-number`, or `bump` across modules |
 
-All commands support `--config`, `--credentials`, `--json`, and `--verbose`.
+Common flags (`--config`, `--target`, `--credentials`, `--json`, `--verbose`) are accepted both before and after any subcommand.
+
+## Google Play Service Account Setup
+
+1. In Google Play Console (**Users and permissions**), invite a Google Cloud Service Account with **Release to production / testing tracks** and **Manage store presence** permissions for your app.
+2. Download the JSON key and provide it via any of the following (in priority order):
+   - `--credentials=<path/to/service-account.json>`
+   - `PLAY_STORE_CREDENTIALS_JSON` environment variable (raw JSON string, recommended in CI secrets)
+   - `GOOGLE_APPLICATION_CREDENTIALS` environment variable (file path)
+   - `credentials_paths` in `storeship.yaml`
+   - Local fallback `android/play-store-credentials.json` or `play-store-credentials.json`
 
 ## Quick `storeship.yaml` Example
 
@@ -56,6 +66,29 @@ play:
 ```
 
 See [example/alnetto_storeship.yaml](example/alnetto_storeship.yaml) and [example/tax_code_storeship.yaml](example/tax_code_storeship.yaml) for complete single-module and multi-module Wear OS configurations.
+
+## Reusable GitHub Actions Workflows
+
+Caller repositories only need thin wrapper workflows:
+
+```yaml
+jobs:
+  deploy:
+    uses: TommasoScalici/storeship/.github/workflows/deploy_android.yml@main
+    with:
+      track: internal
+      build_modules_json: '[{"module":"mobile","working_dir":"mobile","android_dir":"mobile/android"},{"module":"wearable","working_dir":"wearable","android_dir":"wearable/android"}]'
+    secrets:
+      PLAY_STORE_CREDENTIALS_JSON: ${{ secrets.PLAY_STORE_CREDENTIALS_JSON }}
+      KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+      KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+      KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+      KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+      EXTRA_FILES_JSON: ${{ secrets.EXTRA_FILES_JSON }}
+```
+
+- `EXTRA_FILES_JSON` (optional) maps relative workspace file paths to base64-encoded contents (for example `google-services.json` or `firebase_options.dart`), written before `pre_build_command` and removed in `if: always()`.
+- `STORESHIP_EXTRA_BUILD_ARGS` (optional environment variable, e.g. set via `$GITHUB_ENV` in `pre_build_command`) appends dynamic flags such as `--dart-define=...` to `flutter build appbundle`.
 
 ## Architecture
 

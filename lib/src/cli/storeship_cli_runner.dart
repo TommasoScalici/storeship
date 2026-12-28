@@ -94,7 +94,13 @@ final class StoreshipCliRunner extends CommandRunner<int> {
         ..writeln(usage);
       return ExitCode.usage.code;
     } on StoreshipValidationException catch (error) {
-      _context.reporterFor(null).reportValidation(error.report);
+      final hasJsonFlag = args.contains('--json');
+      final reporter = hasJsonFlag ? _context.reporterFor(null) : _context.reporterFor(null);
+      if (hasJsonFlag) {
+        _context.reporterFor(parse(['--json'])).reportValidation(error.report);
+      } else {
+        reporter.reportValidation(error.report);
+      }
       return ExitCode.data.code;
     } on StoreshipConfigException catch (error) {
       _err.writeln(error.toString());

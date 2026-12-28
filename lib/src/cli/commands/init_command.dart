@@ -1,12 +1,11 @@
-import 'package:args/command_runner.dart';
 import 'package:io/io.dart' show ExitCode;
-import 'package:storeship/src/cli/cli_context.dart';
+import 'package:storeship/src/cli/commands/storeship_command.dart';
 import 'package:storeship/src/domain/errors/storeship_exception.dart';
 
 /// Generates a starter `storeship.yaml` by inspecting the current workspace.
-final class InitCommand extends Command<int> {
+final class InitCommand extends StoreshipCommand {
   /// Creates an [InitCommand] bound to [context].
-  InitCommand(this.context) {
+  InitCommand(super.context) {
     argParser
       ..addOption(
         'output',
@@ -21,9 +20,6 @@ final class InitCommand extends Command<int> {
         help: 'Overwrite an existing configuration file.',
       );
   }
-
-  /// Shared CLI context.
-  final CliContext context;
 
   @override
   String get name => 'init';
@@ -97,9 +93,7 @@ final class InitCommand extends Command<int> {
       ..createSync(recursive: true)
       ..writeAsStringSync(buffer.toString());
 
-    context
-        .reporterFor(globalResults)
-        .reportInit(outputPath: outputPath, detectedModules: detectedModules);
+    reporter.reportInit(outputPath: outputPath, detectedModules: detectedModules);
     return ExitCode.success.code;
   }
 }
