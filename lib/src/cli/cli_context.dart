@@ -124,19 +124,24 @@ final class CliContext {
   /// `pubspec.yaml` version writer bound to [fileSystem].
   FilePubspecVersionWriter get versionWriter => FilePubspecVersionWriter(fileSystem: fileSystem);
 
-  /// Returns a [CliReporter] matching the global `--json` flag in [globalResults].
-  CliReporter reporterFor(ArgResults? globalResults) {
-    final isJson = globalResults?.flag('json') ?? false;
+  /// Returns a [CliReporter] matching `--json` in [globalResults] or [commandResults].
+  CliReporter reporterFor(ArgResults? globalResults, [ArgResults? commandResults]) {
+    final isJson = _resolveFlag('json', globalResults, commandResults);
     return isJson ? JsonReporter(out: out, err: err) : ConsoleReporter(out: out, err: err);
   }
 
-  /// Whether `--verbose` was passed in [globalResults].
-  bool isVerbose(ArgResults? globalResults) => globalResults?.flag('verbose') ?? false;
+  /// Whether `--verbose` was passed in [globalResults] or [commandResults].
+  bool isVerbose(ArgResults? globalResults, [ArgResults? commandResults]) =>
+      _resolveFlag('verbose', globalResults, commandResults);
+
+  /// Effective `--credentials` path from [globalResults] or [commandResults].
+  String? effectiveCredentialsPath(ArgResults? globalResults, [ArgResults? commandResults]) =>
+      _resolveOption('credentials', globalResults, commandResults);
 
   /// Loads and validates [StoreshipConfig] from `--config` (default `storeship.yaml`).
-  StoreshipConfig loadConfig(ArgResults? globalResults) {
-    final configPath = globalResults?.option('config') ?? 'storeship.yaml';
-    final target = globalResults?.option('target') ?? 'play';
+  StoreshipConfig loadConfig(ArgResults? globalResults, [ArgResults? commandResults]) {
+    final configPath = _resolveOption('config', globalResults, commandResults) ?? 'storeship.yaml';
+    final target = _resolveOption('target', globalResults, commandResults) ?? 'play';
     if (target != 'play') {
       throw StoreshipConfigException('Unsupported target "$target". Only "play" is supported.');
     }
@@ -146,9 +151,10 @@ final class CliContext {
   /// Opens an authenticated [StoreGatewayBundle] for [playConfig].
   Future<StoreGatewayBundle> openPlayGateway(
     PlayTargetConfig playConfig,
-    ArgResults? globalResults,
-  ) async {
-    final explicitPath = globalResults?.option('credentials');
+    ArgResults? globalResults, [
+    ArgResults? commandResults,
+  ]) async {
+    final explicitPath = effectiveCredentialsPath(globalResults, commandResults);
     final customFactory = _gatewayFactory;
     if (customFactory != null) {
       return await customFactory(playConfig, explicitPath);
@@ -172,6 +178,17 @@ final class CliContext {
       close: client.close,
     );
   }
+
+  String? _resolveOption(String name, ArgResults? globalResults, ArgResults? commandResults) {
+    if (commandResults != null && commandResults.wasParsed(name)) {
+      return commandResults.option(name);
+    }
+    return globalResults?.option(name);
+  }
+
+  bool _resolveFlag(String name, ArgResults? globalResults, ArgResults? commandResults) =>
+      (commandResults != null && commandResults.wasParsed(name) && commandResults.flag(name)) ||
+      (globalResults?.flag(name) ?? false);
 }
 
 final class _DryRunNoOpGateway

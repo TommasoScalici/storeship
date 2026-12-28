@@ -1,22 +1,18 @@
-import 'package:args/command_runner.dart';
 import 'package:io/io.dart' show ExitCode;
 import 'package:storeship/src/application/pull_listings_use_case.dart';
-import 'package:storeship/src/cli/cli_context.dart';
+import 'package:storeship/src/cli/commands/storeship_command.dart';
 import 'package:storeship/src/domain/errors/storeship_exception.dart';
 import 'package:storeship/src/domain/value_objects/locale_code.dart';
 
 /// Downloads live localized store listings from Google Play Console into `distribution_dir`.
-final class PullCommand extends Command<int> {
+final class PullCommand extends StoreshipCommand {
   /// Creates a [PullCommand] bound to [context].
-  PullCommand(this.context) {
+  PullCommand(super.context) {
     argParser.addMultiOption(
       'locale',
       help: 'Filter pulled listings to one or more BCP-47 locales.',
     );
   }
-
-  /// Shared CLI context.
-  final CliContext context;
 
   @override
   String get name => 'pull';
@@ -27,7 +23,7 @@ final class PullCommand extends Command<int> {
   @override
   Future<int> run() async {
     final results = argResults!;
-    final config = context.loadConfig(globalResults);
+    final config = loadConfig();
     final play = config.play;
     if (play == null) {
       throw const StoreshipConfigException(
@@ -40,7 +36,7 @@ final class PullCommand extends Command<int> {
         ? null
         : rawLocales.map(LocaleCode.new).toList(growable: false);
 
-    final bundle = await context.openPlayGateway(play, globalResults);
+    final bundle = await openPlayGateway(play);
     try {
       final result = await PullListingsUseCase(
         sessionManager: bundle.sessionManager,
@@ -48,7 +44,7 @@ final class PullCommand extends Command<int> {
         distributionWriter: context.distributionWriter,
       ).execute(config, localesFilter: localesFilter);
 
-      context.reporterFor(globalResults).reportPull(result);
+      reporter.reportPull(result);
       return ExitCode.success.code;
     } finally {
       bundle.close();

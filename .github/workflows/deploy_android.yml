@@ -13,7 +13,7 @@ on:
         required: true
         type: string
       module:
-        description: 'Target module name or "all"'
+        description: 'Target module name(s) (comma-separated) or "all"'
         required: false
         default: 'all'
         type: string
@@ -40,12 +40,12 @@ on:
       storeship_ref:
         description: 'Git ref or pub.dev version constraint for storeship CLI'
         required: false
-        default: 'main'
+        default: '0.0.1'
         type: string
       storeship_source:
         description: 'Installation source for storeship CLI ("pub" or "git")'
         required: false
-        default: 'git'
+        default: 'pub'
         type: string
       java_version:
         description: 'Java version for Gradle builds'
@@ -94,6 +94,8 @@ on:
         required: true
       FIREBASE_TOKEN:
         required: false
+      EXTRA_FILES_JSON:
+        required: false
 
 permissions:
   contents: read
@@ -125,7 +127,7 @@ jobs:
           cache: 'gradle'
 
       - name: Set up Flutter
-        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
         with:
           channel: ${{ inputs.flutter_channel }}
           cache: true
@@ -133,7 +135,11 @@ jobs:
       - name: Install storeship CLI
         run: |
           if [[ "${{ inputs.storeship_source }}" == "pub" ]]; then
-            dart pub global activate storeship "${{ inputs.storeship_ref }}"
+            if [[ -n "${{ inputs.storeship_ref }}" ]]; then
+              dart pub global activate storeship "${{ inputs.storeship_ref }}"
+            else
+              dart pub global activate storeship
+            fi
           else
             dart pub global activate --source git https://github.com/TommasoScalici/storeship.git --git-ref "${{ inputs.storeship_ref }}"
           fi
@@ -144,11 +150,41 @@ jobs:
 
       - name: Validate release readiness
         run: |
-          storeship validate \
-            --config="${{ inputs.config_path }}" \
+          storeship --config="${{ inputs.config_path }}" validate \
             --metadata-only \
             --whatsnew \
             --versions
+
+      - name: Write extra secret files
+        env:
+          EXTRA_FILES_JSON: ${{ secrets.EXTRA_FILES_JSON }}
+        run: |
+          python3 - <<'PY'
+          import base64, json, os, pathlib, sys
+          raw = os.environ.get('EXTRA_FILES_JSON', '').strip()
+          if not raw:
+            sys.exit(0)
+          data = json.loads(raw)
+          if not isinstance(data, dict):
+            print('::error::EXTRA_FILES_JSON must be a JSON object mapping relative paths to base64 contents.', file=sys.stderr)
+            sys.exit(1)
+          root = pathlib.Path.cwd().resolve()
+          for rel_path, b64_content in data.items():
+            if not isinstance(rel_path, str) or not isinstance(b64_content, str):
+              print('::error::EXTRA_FILES_JSON keys and values must be strings.', file=sys.stderr)
+              sys.exit(1)
+            candidate = pathlib.Path(rel_path)
+            if not rel_path.strip() or candidate.is_absolute() or '..' in candidate.parts:
+              print(f'::error::Invalid relative path in EXTRA_FILES_JSON: {rel_path}', file=sys.stderr)
+              sys.exit(1)
+            target = (root / candidate).resolve()
+            if not target.is_relative_to(root):
+              print(f'::error::Path escapes workspace root: {rel_path}', file=sys.stderr)
+              sys.exit(1)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(base64.b64decode(b64_content))
+            print(f'Wrote extra secret file: {rel_path}')
+          PY
 
       - name: Run pre-build command
         if: ${{ inputs.pre_build_command != '' }}
@@ -161,12 +197,19 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           MODULES_JSON: ${{ inputs.build_modules_json }}
+          TARGET_MODULE: ${{ inputs.module }}
         run: |
           python3 - <<'PY'
-          import base64, json, os, pathlib
+          import base64, json, os, pathlib, sys
           keystore_bytes = base64.b64decode(os.environ['KEYSTORE_BASE64'])
           modules = json.loads(os.environ['MODULES_JSON'])
-          for mod in modules:
+          target = os.environ.get('TARGET_MODULE', 'all').strip()
+          selected = {m.strip() for m in target.split(',') if m.strip()}
+          filtered = modules if target == 'all' or not selected else [m for m in modules if m['module'] in selected]
+          if not filtered:
+            print(f'::error::No build modules matched "{target}".', file=sys.stderr)
+            sys.exit(1)
+          for mod in filtered:
             android_dir = pathlib.Path(mod['android_dir'])
             (android_dir / 'app').mkdir(parents=True, exist_ok=True)
             (android_dir / 'app' / 'upload-keystore.jks').write_bytes(keystore_bytes)
@@ -184,24 +227,33 @@ jobs:
           MODULES_JSON: ${{ inputs.build_modules_json }}
           CONFIG_PATH: ${{ inputs.config_path }}
           OBFUSCATE: ${{ inputs.obfuscate }}
+          TARGET_MODULE: ${{ inputs.module }}
         run: |
           python3 - <<'PY'
-          import json, os, subprocess
+          import json, os, shlex, subprocess, sys
           modules = json.loads(os.environ['MODULES_JSON'])
           config_path = os.environ['CONFIG_PATH']
           obfuscate = os.environ['OBFUSCATE'].lower() == 'true'
-          for mod in modules:
+          target = os.environ.get('TARGET_MODULE', 'all').strip()
+          selected = {m.strip() for m in target.split(',') if m.strip()}
+          filtered = modules if target == 'all' or not selected else [m for m in modules if m['module'] in selected]
+          if not filtered:
+            print(f'::error::No build modules matched "{target}".', file=sys.stderr)
+            sys.exit(1)
+          dynamic_args = shlex.split(os.environ.get('STORESHIP_EXTRA_BUILD_ARGS', ''))
+          for mod in filtered:
             name = mod['module']
             working_dir = mod.get('working_dir', '.')
             extra_args = mod.get('build_args', [])
             build_num = subprocess.check_output(
-              ['storeship', 'version', 'print-build-number', f'--config={config_path}', f'--module={name}'],
+              ['storeship', '--config', config_path, 'version', 'print-build-number', f'--module={name}'],
               text=True,
             ).strip()
             cmd = [
               'flutter', 'build', 'appbundle', '--release',
               f'--build-number={build_num}',
               *extra_args,
+              *dynamic_args,
             ]
             if obfuscate:
               cmd.extend(['--obfuscate', '--split-debug-info=build/debug-info'])
@@ -226,6 +278,7 @@ jobs:
           FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
           CRASHLYTICS_APP_ID: ${{ inputs.crashlytics_app_id }}
           MODULES_JSON: ${{ inputs.build_modules_json }}
+          TARGET_MODULE: ${{ inputs.module }}
         run: |
           if [ -z "$FIREBASE_TOKEN" ]; then
             echo "Skipping Crashlytics symbols upload (FIREBASE_TOKEN secret not provided)."
@@ -234,7 +287,10 @@ jobs:
           python3 - <<'PY'
           import json, os, pathlib, subprocess
           modules = json.loads(os.environ['MODULES_JSON'])
-          for mod in modules:
+          target = os.environ.get('TARGET_MODULE', 'all').strip()
+          selected = {m.strip() for m in target.split(',') if m.strip()}
+          filtered = modules if target == 'all' or not selected else [m for m in modules if m['module'] in selected]
+          for mod in filtered:
             debug_dir = pathlib.Path(mod.get('working_dir', '.')) / 'build' / 'debug-info'
             if debug_dir.exists():
               subprocess.run(
@@ -249,7 +305,6 @@ jobs:
           PLAY_STORE_CREDENTIALS_JSON: ${{ secrets.PLAY_STORE_CREDENTIALS_JSON }}
         run: |
           ARGS=(
-            "--config=${{ inputs.config_path }}"
             "--track=${{ inputs.track }}"
             "--module=${{ inputs.module }}"
             "--rollout=${{ inputs.rollout }}"
@@ -263,12 +318,13 @@ jobs:
           if [ "${{ inputs.changes_not_sent_for_review }}" = "true" ]; then
             ARGS+=("--changes-not-sent-for-review")
           fi
-          storeship deploy "${ARGS[@]}"
+          storeship --config="${{ inputs.config_path }}" deploy "${ARGS[@]}"
 
       - name: Clean up keystore and sensitive files
         if: always()
         env:
           MODULES_JSON: ${{ inputs.build_modules_json }}
+          EXTRA_FILES_JSON: ${{ secrets.EXTRA_FILES_JSON }}
         run: |
           python3 - <<'PY'
           import json, os, pathlib
@@ -278,6 +334,18 @@ jobs:
             for target in (android_dir / 'app' / 'upload-keystore.jks', android_dir / 'key.properties'):
               if target.exists():
                 target.unlink()
+          raw_extra = os.environ.get('EXTRA_FILES_JSON', '').strip()
+          if raw_extra:
+            data = json.loads(raw_extra)
+            if isinstance(data, dict):
+              root = pathlib.Path.cwd().resolve()
+              for rel_path in data:
+                if isinstance(rel_path, str) and rel_path.strip():
+                  candidate = pathlib.Path(rel_path)
+                  if not candidate.is_absolute() and '..' not in candidate.parts:
+                    target = (root / candidate).resolve()
+                    if target.is_relative_to(root) and target.exists():
+                      target.unlink()
           PY
           if [ -n "${{ inputs.cleanup_command }}" ]; then
             ${{ inputs.cleanup_command }}

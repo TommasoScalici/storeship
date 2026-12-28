@@ -1,15 +1,15 @@
-import 'package:args/command_runner.dart';
 import 'package:io/io.dart' show ExitCode;
 import 'package:storeship/src/application/sync_metadata_use_case.dart';
 import 'package:storeship/src/application/validate_assets_use_case.dart';
 import 'package:storeship/src/cli/cli_context.dart';
+import 'package:storeship/src/cli/commands/storeship_command.dart';
 import 'package:storeship/src/domain/errors/storeship_exception.dart';
 import 'package:storeship/src/domain/value_objects/locale_code.dart';
 
 /// Synchronizes localized store listings and graphic assets to Google Play Console.
-final class SyncCommand extends Command<int> {
+final class SyncCommand extends StoreshipCommand {
   /// Creates a [SyncCommand] bound to [context].
-  SyncCommand(this.context) {
+  SyncCommand(super.context) {
     argParser
       ..addFlag(
         'listings',
@@ -39,9 +39,6 @@ final class SyncCommand extends Command<int> {
       ..addMultiOption('locale', help: 'Filter sync to one or more BCP-47 locales.');
   }
 
-  /// Shared CLI context.
-  final CliContext context;
-
   @override
   String get name => 'sync';
 
@@ -51,7 +48,7 @@ final class SyncCommand extends Command<int> {
   @override
   Future<int> run() async {
     final results = argResults!;
-    final config = context.loadConfig(globalResults);
+    final config = loadConfig();
     final play = config.play;
     if (play == null) {
       throw const StoreshipConfigException(
@@ -87,9 +84,7 @@ final class SyncCommand extends Command<int> {
       }
     }
 
-    final bundle = dryRun
-        ? StoreGatewayBundle.dryRunNoOp()
-        : await context.openPlayGateway(play, globalResults);
+    final bundle = dryRun ? StoreGatewayBundle.dryRunNoOp() : await openPlayGateway(play);
     try {
       final reader = context.distributionReader;
       final result =
@@ -108,7 +103,7 @@ final class SyncCommand extends Command<int> {
             localesFilter: localesFilter,
           );
 
-      context.reporterFor(globalResults).reportSync(result);
+      reporter.reportSync(result);
       return ExitCode.success.code;
     } finally {
       bundle.close();

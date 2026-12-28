@@ -1,17 +1,17 @@
-import 'package:args/command_runner.dart';
 import 'package:io/io.dart' show ExitCode;
 import 'package:storeship/src/application/check_version_use_case.dart';
 import 'package:storeship/src/application/deploy_release_use_case.dart';
 import 'package:storeship/src/application/validate_release_notes_use_case.dart';
 import 'package:storeship/src/cli/cli_context.dart';
+import 'package:storeship/src/cli/commands/storeship_command.dart';
 import 'package:storeship/src/domain/entities/release_spec.dart';
 import 'package:storeship/src/domain/errors/storeship_exception.dart';
 import 'package:storeship/src/domain/value_objects/rollout_fraction.dart';
 
 /// Deploys one or more Android App Bundles and release notes to Google Play Console.
-final class DeployCommand extends Command<int> {
+final class DeployCommand extends StoreshipCommand {
   /// Creates a [DeployCommand] bound to [context].
-  DeployCommand(this.context) {
+  DeployCommand(super.context) {
     argParser
       ..addOption(
         'track',
@@ -38,9 +38,6 @@ final class DeployCommand extends Command<int> {
       );
   }
 
-  /// Shared CLI context.
-  final CliContext context;
-
   @override
   String get name => 'deploy';
 
@@ -51,7 +48,7 @@ final class DeployCommand extends Command<int> {
   @override
   Future<int> run() async {
     final results = argResults!;
-    final config = context.loadConfig(globalResults);
+    final config = loadConfig();
     final play = config.play;
     if (play == null) {
       throw const StoreshipConfigException(
@@ -72,9 +69,7 @@ final class DeployCommand extends Command<int> {
     final dryRun = results.flag('dry-run');
     final changesNotSentForReview = results.flag('changes-not-sent-for-review');
 
-    final bundle = dryRun
-        ? StoreGatewayBundle.dryRunNoOp()
-        : await context.openPlayGateway(play, globalResults);
+    final bundle = dryRun ? StoreGatewayBundle.dryRunNoOp() : await openPlayGateway(play);
     try {
       final distributionReader = context.distributionReader;
       final versionReader = context.versionReader;
@@ -102,7 +97,7 @@ final class DeployCommand extends Command<int> {
             ),
           );
 
-      context.reporterFor(globalResults).reportDeploy(result);
+      reporter.reportDeploy(result);
       return ExitCode.success.code;
     } finally {
       bundle.close();

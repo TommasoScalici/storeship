@@ -3,6 +3,7 @@ import 'package:io/io.dart' show ExitCode;
 import 'package:storeship/src/application/check_version_use_case.dart';
 import 'package:storeship/src/application/manage_version_use_case.dart';
 import 'package:storeship/src/cli/cli_context.dart';
+import 'package:storeship/src/cli/commands/storeship_command.dart';
 import 'package:storeship/src/domain/errors/storeship_exception.dart';
 
 /// Parent command for inspecting, validating, and bumping module versions.
@@ -24,10 +25,8 @@ final class VersionCommand extends Command<int> {
   String get description => 'Inspect, validate, and update module versions and build numbers.';
 }
 
-final class _VersionCheckSubcommand extends Command<int> {
-  _VersionCheckSubcommand(this.context);
-
-  final CliContext context;
+final class _VersionCheckSubcommand extends StoreshipCommand {
+  _VersionCheckSubcommand(super.context);
 
   @override
   String get name => 'check';
@@ -38,7 +37,7 @@ final class _VersionCheckSubcommand extends Command<int> {
 
   @override
   Future<int> run() async {
-    final config = context.loadConfig(globalResults);
+    final config = loadConfig();
     final manage = ManageVersionUseCase(
       versionReader: context.versionReader,
       versionWriter: context.versionWriter,
@@ -46,20 +45,18 @@ final class _VersionCheckSubcommand extends Command<int> {
     final modules = manage.readAllModuleVersions(config);
     final report = CheckVersionUseCase(versionReader: context.versionReader).execute(config);
 
-    context.reporterFor(globalResults).reportVersionCheck(modules, report);
+    reporter.reportVersionCheck(modules, report);
     return report.isValid ? ExitCode.success.code : ExitCode.data.code;
   }
 }
 
-final class _VersionPrintBuildNumberSubcommand extends Command<int> {
-  _VersionPrintBuildNumberSubcommand(this.context) {
+final class _VersionPrintBuildNumberSubcommand extends StoreshipCommand {
+  _VersionPrintBuildNumberSubcommand(super.context) {
     argParser.addOption(
       'module',
       help: 'Module name (required when multiple modules are configured).',
     );
   }
-
-  final CliContext context;
 
   @override
   String get name => 'print-build-number';
@@ -69,7 +66,7 @@ final class _VersionPrintBuildNumberSubcommand extends Command<int> {
 
   @override
   Future<int> run() async {
-    final config = context.loadConfig(globalResults);
+    final config = loadConfig();
     final moduleName = argResults!.option('module');
     final module = ManageVersionUseCase(
       versionReader: context.versionReader,
@@ -84,13 +81,13 @@ final class _VersionPrintBuildNumberSubcommand extends Command<int> {
       );
     }
 
-    context.reporterFor(globalResults).reportBuildNumber(module);
+    reporter.reportBuildNumber(module);
     return ExitCode.success.code;
   }
 }
 
-final class _VersionBumpSubcommand extends Command<int> {
-  _VersionBumpSubcommand(this.context) {
+final class _VersionBumpSubcommand extends StoreshipCommand {
+  _VersionBumpSubcommand(super.context) {
     argParser
       ..addOption('version', help: 'New semantic version X.Y.Z to set on selected modules.')
       ..addFlag(
@@ -104,8 +101,6 @@ final class _VersionBumpSubcommand extends Command<int> {
       );
   }
 
-  final CliContext context;
-
   @override
   String get name => 'bump';
 
@@ -115,7 +110,7 @@ final class _VersionBumpSubcommand extends Command<int> {
   @override
   Future<int> run() async {
     final results = argResults!;
-    final config = context.loadConfig(globalResults);
+    final config = loadConfig();
     final updated =
         ManageVersionUseCase(
           versionReader: context.versionReader,
@@ -127,7 +122,7 @@ final class _VersionBumpSubcommand extends Command<int> {
           moduleNames: results.multiOption('module'),
         );
 
-    context.reporterFor(globalResults).reportVersionBump(updated);
+    reporter.reportVersionBump(updated);
     return ExitCode.success.code;
   }
 }

@@ -312,5 +312,39 @@ void main() {
       expect(out.toString(), contains('2.3.0+67'));
       expect(out.toString(), contains('2.3.0+68'));
     });
+
+    test(
+      'accepts common options (--config, --json) after subcommands and nested subcommands',
+      () async {
+        final validateCode = await runner.run([
+          'validate',
+          '--config=/repo/storeship.yaml',
+          '--json',
+        ]);
+        expect(validateCode, equals(0));
+        final payload = jsonDecode(out.toString()) as Map<String, Object?>;
+        expect(payload['valid'], isTrue);
+
+        out.clear();
+        final buildCode = await runner.run([
+          'version',
+          'print-build-number',
+          '--config=/repo/storeship.yaml',
+          '--module=wearable',
+        ]);
+        expect(buildCode, equals(0));
+        expect(out.toString().trim(), equals('66'));
+
+        out.clear();
+        final deployCode = await runner.run([
+          'deploy',
+          '--config=/repo/storeship.yaml',
+          '--track=internal',
+          '--dry-run',
+        ]);
+        expect(deployCode, equals(0));
+        expect(out.toString(), contains('[DRY RUN]'));
+      },
+    );
   });
 }

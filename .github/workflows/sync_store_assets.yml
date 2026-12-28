@@ -36,12 +36,12 @@ on:
       storeship_ref:
         description: 'Git ref or pub.dev version constraint for storeship CLI'
         required: false
-        default: 'main'
+        default: '0.0.1'
         type: string
       storeship_source:
         description: 'Installation source for storeship CLI ("pub" or "git")'
         required: false
-        default: 'git'
+        default: 'pub'
         type: string
       flutter_channel:
         description: 'Flutter SDK channel'
@@ -88,7 +88,7 @@ jobs:
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
 
       - name: Set up Flutter
-        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
         with:
           channel: ${{ inputs.flutter_channel }}
           cache: true
@@ -96,7 +96,11 @@ jobs:
       - name: Install storeship CLI
         run: |
           if [[ "${{ inputs.storeship_source }}" == "pub" ]]; then
-            dart pub global activate storeship "${{ inputs.storeship_ref }}"
+            if [[ -n "${{ inputs.storeship_ref }}" ]]; then
+              dart pub global activate storeship "${{ inputs.storeship_ref }}"
+            else
+              dart pub global activate storeship
+            fi
           else
             dart pub global activate --source git https://github.com/TommasoScalici/storeship.git --git-ref "${{ inputs.storeship_ref }}"
           fi
@@ -106,7 +110,7 @@ jobs:
         run: flutter pub get
 
       - name: Validate store text metadata
-        run: storeship validate --config="${{ inputs.config_path }}" --metadata-only
+        run: storeship --config="${{ inputs.config_path }}" validate --metadata-only
 
       - name: Run pre-generate command
         if: ${{ inputs.pre_generate_command != '' && inputs.generate == true }}
@@ -116,7 +120,7 @@ jobs:
         env:
           PLAY_STORE_CREDENTIALS_JSON: ${{ secrets.PLAY_STORE_CREDENTIALS_JSON }}
         run: |
-          ARGS=("--config=${{ inputs.config_path }}")
+          ARGS=()
           if [ "${{ inputs.sync_listings }}" = "true" ]; then
             ARGS+=("--listings")
           fi
@@ -132,7 +136,7 @@ jobs:
           if [ "${{ inputs.changes_not_sent_for_review }}" = "true" ]; then
             ARGS+=("--changes-not-sent-for-review")
           fi
-          storeship sync "${ARGS[@]}"
+          storeship --config="${{ inputs.config_path }}" sync "${ARGS[@]}"
 
       - name: Archive generated store assets
         if: ${{ inputs.archive_assets_path != '' }}
