@@ -22,6 +22,9 @@ final class FileDistributionReader implements DistributionReader {
   final PngHeaderInspector _pngInspector;
 
   @override
+  bool fileExists(String path) => _fileSystem.file(path).existsSync();
+
+  @override
   bool localeDirectoryExists(String distributionDir, LocaleCode locale) {
     final pathContext = _fileSystem.path;
     return _fileSystem.directory(pathContext.join(distributionDir, locale.value)).existsSync();

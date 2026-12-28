@@ -1,3 +1,5 @@
+import 'package:storeship/src/domain/entities/validation_report.dart';
+
 /// Base exception for all errors raised by `storeship`.
 sealed class StoreshipException implements Exception {
   /// Creates a [StoreshipException] with a descriptive [message] and optional [path].
@@ -14,6 +16,9 @@ sealed class StoreshipException implements Exception {
     final label = switch (this) {
       StoreshipConfigException() => 'StoreshipConfigException',
       StoreshipFormatException() => 'StoreshipFormatException',
+      StoreshipAuthException() => 'StoreshipAuthException',
+      StoreshipApiException() => 'StoreshipApiException',
+      StoreshipValidationException() => 'StoreshipValidationException',
     };
     return path == null ? '$label: $message' : '$label ($path): $message';
   }
@@ -29,4 +34,29 @@ final class StoreshipConfigException extends StoreshipException {
 final class StoreshipFormatException extends StoreshipException {
   /// Creates a [StoreshipFormatException] with [message] and optional [path].
   const StoreshipFormatException(super.message, {super.path});
+}
+
+/// Exception thrown when store authentication credentials are missing or invalid.
+final class StoreshipAuthException extends StoreshipException {
+  /// Creates a [StoreshipAuthException] with [message] and optional [path].
+  const StoreshipAuthException(super.message, {super.path});
+}
+
+/// Exception thrown when a remote store API request fails.
+final class StoreshipApiException extends StoreshipException {
+  /// Creates a [StoreshipApiException] with [message], optional HTTP [statusCode], and [path].
+  const StoreshipApiException(super.message, {this.statusCode, super.path});
+
+  /// Optional HTTP status code returned by the store API.
+  final int? statusCode;
+}
+
+/// Exception thrown when pre-flight validation fails before a remote operation.
+final class StoreshipValidationException extends StoreshipException {
+  /// Creates a [StoreshipValidationException] wrapping [report].
+  StoreshipValidationException(this.report, {String? message})
+    : super(message ?? 'Validation failed with ${report.errors.length} error(s).');
+
+  /// Detailed validation report containing blocking errors.
+  final ValidationReport report;
 }
