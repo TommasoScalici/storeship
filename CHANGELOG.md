@@ -1,3 +1,9 @@
+## 0.0.2
+
+- Fixed `ProcessCommandExecutor` on Linux/macOS to invoke `/bin/sh -c <command>` (and `cmd /c <command>` on Windows) so multi-argument commands execute properly.
+- Fixed Bash syntax error in `.github/workflows/deploy_android.yml` when `cleanup_command` is empty by moving it to a dedicated conditional step.
+- Upgraded `actions/upload-artifact` to `v7.0.2` (Node 24) and updated default `storeship_ref` to `0.0.2` in reusable workflows.
+
 ## 0.0.1
 
 - Initial release of `storeship`:
