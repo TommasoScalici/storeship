@@ -1,6 +1,8 @@
 import 'dart:io';
 
+import 'package:storeship/storeship.dart';
+
 /// Entrypoint for the `storeship` CLI.
-void main(List<String> args) {
-  stdout.writeln('storeship 0.0.1 — CLI commands coming in Milestone 3.');
+Future<void> main(List<String> args) async {
+  exitCode = await StoreshipCliRunner().run(args);
 }

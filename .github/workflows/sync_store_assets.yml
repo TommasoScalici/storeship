@@ -1,0 +1,148 @@
+name: Reusable Store Assets Sync
+
+on:
+  workflow_call:
+    inputs:
+      config_path:
+        description: 'Path to storeship.yaml'
+        required: false
+        default: 'storeship.yaml'
+        type: string
+      sync_listings:
+        description: 'Synchronize store text listings'
+        required: false
+        default: true
+        type: boolean
+      sync_images:
+        description: 'Synchronize store images and screenshots'
+        required: false
+        default: true
+        type: boolean
+      generate:
+        description: 'Run configured generate_commands before syncing'
+        required: false
+        default: true
+        type: boolean
+      dry_run:
+        description: 'Validate and compute sync plan without committing remote changes'
+        required: false
+        default: false
+        type: boolean
+      changes_not_sent_for_review:
+        description: 'Commit edits without sending directly for review'
+        required: false
+        default: false
+        type: boolean
+      storeship_ref:
+        description: 'Git ref or pub.dev version constraint for storeship CLI'
+        required: false
+        default: 'main'
+        type: string
+      storeship_source:
+        description: 'Installation source for storeship CLI ("pub" or "git")'
+        required: false
+        default: 'git'
+        type: string
+      flutter_channel:
+        description: 'Flutter SDK channel'
+        required: false
+        default: 'stable'
+        type: string
+      pre_generate_command:
+        description: 'Optional shell command run before asset generation'
+        required: false
+        default: ''
+        type: string
+      cleanup_command:
+        description: 'Optional shell cleanup command run with if: always()'
+        required: false
+        default: ''
+        type: string
+      archive_assets_path:
+        description: 'Optional glob path to upload generated PNG artifacts'
+        required: false
+        default: ''
+        type: string
+    secrets:
+      PLAY_STORE_CREDENTIALS_JSON:
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  sync_store_assets:
+    name: Sync Google Play Store Assets
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Enforce release branch policy
+        run: |
+          if [[ "${{ github.ref }}" != "refs/heads/main" ]]; then
+            echo "::error::Store assets sync can only run from refs/heads/main (got ${{ github.ref }})."
+            exit 1
+          fi
+
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          channel: ${{ inputs.flutter_channel }}
+          cache: true
+
+      - name: Install storeship CLI
+        run: |
+          if [[ "${{ inputs.storeship_source }}" == "pub" ]]; then
+            dart pub global activate storeship "${{ inputs.storeship_ref }}"
+          else
+            dart pub global activate --source git https://github.com/TommasoScalici/storeship.git --git-ref "${{ inputs.storeship_ref }}"
+          fi
+          echo "$HOME/.pub-cache/bin" >> "$GITHUB_PATH"
+
+      - name: Install Flutter dependencies
+        run: flutter pub get
+
+      - name: Validate store text metadata
+        run: storeship validate --config="${{ inputs.config_path }}" --metadata-only
+
+      - name: Run pre-generate command
+        if: ${{ inputs.pre_generate_command != '' && inputs.generate == true }}
+        run: ${{ inputs.pre_generate_command }}
+
+      - name: Synchronize store assets with storeship
+        env:
+          PLAY_STORE_CREDENTIALS_JSON: ${{ secrets.PLAY_STORE_CREDENTIALS_JSON }}
+        run: |
+          ARGS=("--config=${{ inputs.config_path }}")
+          if [ "${{ inputs.sync_listings }}" = "true" ]; then
+            ARGS+=("--listings")
+          fi
+          if [ "${{ inputs.sync_images }}" = "true" ]; then
+            ARGS+=("--images")
+          fi
+          if [ "${{ inputs.generate }}" = "true" ]; then
+            ARGS+=("--generate")
+          fi
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            ARGS+=("--dry-run")
+          fi
+          if [ "${{ inputs.changes_not_sent_for_review }}" = "true" ]; then
+            ARGS+=("--changes-not-sent-for-review")
+          fi
+          storeship sync "${ARGS[@]}"
+
+      - name: Archive generated store assets
+        if: ${{ inputs.archive_assets_path != '' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: store-assets-pngs
+          retention-days: 14
+          if-no-files-found: ignore
+          path: ${{ inputs.archive_assets_path }}
+
+      - name: Clean up generated files
+        if: always() && inputs.cleanup_command != ''
+        run: ${{ inputs.cleanup_command }}
