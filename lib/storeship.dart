@@ -2,6 +2,10 @@
 library;
 
 export 'src/application/check_version_use_case.dart';
+export 'src/application/deploy_release_use_case.dart';
+export 'src/application/inspect_status_use_case.dart';
+export 'src/application/pull_listings_use_case.dart';
+export 'src/application/sync_metadata_use_case.dart';
 export 'src/application/validate_assets_use_case.dart';
 export 'src/application/validate_release_notes_use_case.dart';
 export 'src/domain/entities/app_module_config.dart';
@@ -23,6 +27,7 @@ export 'src/domain/policies/version_collision_validator.dart';
 export 'src/domain/ports/command_executor.dart';
 export 'src/domain/ports/config_loader.dart';
 export 'src/domain/ports/distribution_reader.dart';
+export 'src/domain/ports/distribution_writer.dart';
 export 'src/domain/ports/pubspec_version_reader.dart';
 export 'src/domain/ports/store_listing_gateway.dart';
 export 'src/domain/ports/store_media_gateway.dart';
@@ -34,5 +39,9 @@ export 'src/domain/value_objects/rollout_fraction.dart';
 export 'src/domain/value_objects/semantic_version.dart';
 export 'src/infrastructure/config/yaml_storeship_config_loader.dart';
 export 'src/infrastructure/io/distribution_directory_reader.dart';
+export 'src/infrastructure/io/distribution_directory_writer.dart';
 export 'src/infrastructure/io/png_header_inspector.dart';
 export 'src/infrastructure/io/pubspec_version_reader.dart';
+export 'src/infrastructure/play/google_play_credentials_resolver.dart';
+export 'src/infrastructure/play/google_play_publisher_client.dart';
+export 'src/infrastructure/play/google_play_store_gateway.dart';

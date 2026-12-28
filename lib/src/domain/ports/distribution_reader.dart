@@ -31,6 +31,9 @@ final class LocalScreenshotEntry {
 
 /// Port for reading localized distribution text, release notes, and PNG assets.
 abstract interface class DistributionReader {
+  /// Whether a file exists at [path].
+  bool fileExists(String path);
+
   /// Whether the localized directory for [locale] exists inside [distributionDir].
   bool localeDirectoryExists(String distributionDir, LocaleCode locale);
 

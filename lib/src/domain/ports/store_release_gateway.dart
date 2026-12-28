@@ -18,13 +18,15 @@ abstract interface class StoreReleaseGateway {
     required String mappingPath,
   });
 
-  /// Updates [trackName] with [versionCodes], [status], optional [rollout], and [releaseNotesByLocale].
+  /// Updates [trackName] with [versionCodes], [status], optional [rollout],
+  /// [releaseName], and [releaseNotesByLocale].
   Future<void> updateTrack(
     StoreSession session, {
     required String trackName,
     required List<int> versionCodes,
     required ReleaseStatus status,
     RolloutFraction? rollout,
+    String? releaseName,
     Map<String, String> releaseNotesByLocale = const {},
   });
 }

@@ -2,6 +2,9 @@
 abstract interface class StoreSession {
   /// Unique identifier of the remote edit session.
   String get id;
+
+  /// Target package name / application ID bound to this session.
+  String get packageName;
 }
 
 /// Port managing the lifecycle of atomic store edit sessions.
