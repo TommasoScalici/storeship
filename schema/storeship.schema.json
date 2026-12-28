@@ -1,0 +1,206 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/TommasoScalici/storeship/main/schema/storeship.schema.json",
+  "title": "storeship Configuration",
+  "description": "Configuration schema for storeship.yaml",
+  "type": "object",
+  "required": ["app_name", "locales"],
+  "additionalProperties": false,
+  "properties": {
+    "app_name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Human-readable application name."
+    },
+    "locales": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$"
+      },
+      "description": "Target BCP-47 locale codes (for example it-IT, en-US)."
+    },
+    "play": {
+      "type": "object",
+      "required": ["package_name", "distribution_dir"],
+      "additionalProperties": false,
+      "properties": {
+        "package_name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Android applicationId / Google Play package name."
+        },
+        "distribution_dir": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Root directory containing <locale>/ listings and images."
+        },
+        "whatsnew_dir": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Optional directory containing whatsnew-<locale> files."
+        },
+        "whatsnew_header_template": {
+          "type": "string",
+          "description": "Optional first-line header template supporting {version}."
+        },
+        "credentials_paths": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "Fallback local paths for Google Play service account JSON."
+        },
+        "require_aligned_version_name": {
+          "type": "boolean",
+          "default": true,
+          "description": "Whether modules sharing package_name must share the same X.Y.Z versionName."
+        },
+        "modules": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/module"
+          }
+        },
+        "assets": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "icon": {
+              "$ref": "#/$defs/singleAsset"
+            },
+            "feature_graphic": {
+              "$ref": "#/$defs/singleAsset"
+            },
+            "screenshots": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "phoneScreenshots": {
+                  "$ref": "#/$defs/screenshotCollection"
+                },
+                "sevenInchScreenshots": {
+                  "$ref": "#/$defs/screenshotCollection"
+                },
+                "tenInchScreenshots": {
+                  "$ref": "#/$defs/screenshotCollection"
+                },
+                "wearScreenshots": {
+                  "$ref": "#/$defs/screenshotCollection"
+                },
+                "tvScreenshots": {
+                  "$ref": "#/$defs/screenshotCollection"
+                }
+              }
+            },
+            "generate_commands": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["command"],
+                "additionalProperties": false,
+                "properties": {
+                  "command": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "working_dir": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "dimensions": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "description": "[width, height] in pixels."
+    },
+    "module": {
+      "type": "object",
+      "required": ["pubspec", "aab_path"],
+      "additionalProperties": false,
+      "properties": {
+        "pubspec": {
+          "type": "string",
+          "minLength": 1
+        },
+        "track_prefix": {
+          "type": "string",
+          "default": ""
+        },
+        "aab_path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "mapping_path": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "singleAsset": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Optional path or template supporting {locale} and {language}."
+        },
+        "dimensions": {
+          "$ref": "#/$defs/dimensions"
+        },
+        "required": {
+          "type": "boolean",
+          "default": true
+        }
+      }
+    },
+    "screenshotCollection": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Optional directory path or template supporting {locale} and {language}."
+        },
+        "dimensions": {
+          "$ref": "#/$defs/dimensions"
+        },
+        "min_count": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 1
+        },
+        "max_count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8,
+          "default": 8
+        },
+        "required_files": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,38 @@
+/// Pure Dart library for Google Play release, metadata, and asset automation.
+library;
+
+export 'src/application/check_version_use_case.dart';
+export 'src/application/validate_assets_use_case.dart';
+export 'src/application/validate_release_notes_use_case.dart';
+export 'src/domain/entities/app_module_config.dart';
+export 'src/domain/entities/asset_spec.dart';
+export 'src/domain/entities/module_version_info.dart';
+export 'src/domain/entities/play_image_type.dart';
+export 'src/domain/entities/png_image_info.dart';
+export 'src/domain/entities/release_spec.dart';
+export 'src/domain/entities/release_track_status.dart';
+export 'src/domain/entities/store_listing.dart';
+export 'src/domain/entities/storeship_config.dart';
+export 'src/domain/entities/validation_report.dart';
+export 'src/domain/errors/storeship_exception.dart';
+export 'src/domain/policies/image_asset_validator.dart';
+export 'src/domain/policies/play_store_limits.dart';
+export 'src/domain/policies/release_notes_validator.dart';
+export 'src/domain/policies/text_metadata_validator.dart';
+export 'src/domain/policies/version_collision_validator.dart';
+export 'src/domain/ports/command_executor.dart';
+export 'src/domain/ports/config_loader.dart';
+export 'src/domain/ports/distribution_reader.dart';
+export 'src/domain/ports/pubspec_version_reader.dart';
+export 'src/domain/ports/store_listing_gateway.dart';
+export 'src/domain/ports/store_media_gateway.dart';
+export 'src/domain/ports/store_release_gateway.dart';
+export 'src/domain/ports/store_session.dart';
+export 'src/domain/value_objects/image_dimensions.dart';
+export 'src/domain/value_objects/locale_code.dart';
+export 'src/domain/value_objects/rollout_fraction.dart';
+export 'src/domain/value_objects/semantic_version.dart';
+export 'src/infrastructure/config/yaml_storeship_config_loader.dart';
+export 'src/infrastructure/io/distribution_directory_reader.dart';
+export 'src/infrastructure/io/png_header_inspector.dart';
+export 'src/infrastructure/io/pubspec_version_reader.dart';

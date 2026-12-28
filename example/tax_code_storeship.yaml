@@ -1,0 +1,42 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/TommasoScalici/storeship/main/schema/storeship.schema.json
+app_name: Codice Fiscale
+locales: [it-IT, en-US]
+
+play:
+  package_name: tommasoscalici.taxcode
+  distribution_dir: distribution/play_store
+  whatsnew_dir: distribution/whatsnew
+  modules:
+    mobile:
+      pubspec: mobile/pubspec.yaml
+      track_prefix: ""
+      aab_path: mobile/build/app/outputs/bundle/release/app-release.aab
+      mapping_path: mobile/build/app/outputs/mapping/release/mapping.txt
+    wearable:
+      pubspec: wearable/pubspec.yaml
+      track_prefix: "wear:"
+      aab_path: wearable/build/app/outputs/bundle/release/app-release.aab
+      mapping_path: wearable/build/app/outputs/mapping/release/mapping.txt
+  assets:
+    icon:
+      source: mobile/assets/images/play_store_icon.png
+      dimensions: [512, 512]
+    feature_graphic:
+      source: mobile/assets/images/feature_graphic_{language}.png
+      dimensions: [1024, 500]
+    screenshots:
+      phoneScreenshots:
+        source: screenshots/play_store/{language}/phone
+        min_count: 2
+      sevenInchScreenshots:
+        source: screenshots/play_store/{language}/tablet_7
+      tenInchScreenshots:
+        source: screenshots/play_store/{language}/tablet_10
+      wearScreenshots:
+        source: screenshots/play_store/{language}/wear
+        min_count: 1
+    generate_commands:
+      - working_dir: mobile
+        command: flutter test test/screenshots/generate_store_screenshots_test.dart test/screenshots/generate_feature_graphic_test.dart
+      - working_dir: wearable
+        command: flutter test test/screenshots/generate_wear_screenshots_test.dart
