@@ -224,7 +224,7 @@ void main() {
     test('prints version and returns exit 0', () async {
       final code = await runner.run(['--version']);
       expect(code, equals(0));
-      expect(out.toString().trim(), equals('storeship 0.0.1'));
+      expect(out.toString().trim(), equals('storeship 0.0.2'));
       expect(err.toString(), isEmpty);
     });
 

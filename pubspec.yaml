@@ -2,7 +2,7 @@ name: storeship
 description: >-
   Pure Dart CLI and library for Google Play release, metadata, and screenshot
   automation with multi-module and Wear OS support.
-version: 0.0.1
+version: 0.0.2
 repository: https://github.com/TommasoScalici/storeship
 issue_tracker: https://github.com/TommasoScalici/storeship/issues
 topics:

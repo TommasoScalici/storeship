@@ -21,7 +21,7 @@ import 'package:storeship/src/infrastructure/play/google_play_credentials_resolv
 final class StoreshipCliRunner extends CommandRunner<int> {
   /// Creates a [StoreshipCliRunner] with optional dependency overrides for testing.
   StoreshipCliRunner({
-    String packageVersion = '0.0.1',
+    String packageVersion = '0.0.2',
     StringSink? out,
     StringSink? err,
     FileSystem fileSystem = const LocalFileSystem(),
